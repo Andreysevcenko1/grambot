@@ -43,8 +43,7 @@ from .sources.rss import FeedResult, RSSSource
 from .sources.telegram_web import channel_from_post_url, channel_from_url
 from .storage import SeenItem, Storage
 from .supervisor import Supervisor, is_child_process, restart_info
-from .watchlist import active_people, feed_urls, match_people, BINANCE_FEED, UPBIT_FEED, OKX_FEED
-from .sources.listings import listing_label
+from .watchlist import active_people, feed_urls, match_people
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +91,7 @@ class GramTonMonitor:
         self.classifier_name = classifier_name
         self.watchlist_mode = settings.news_mode == "watchlist"
         self.watch_people = active_people(settings.watchlist_disable) if self.watchlist_mode else []
-        self.watch_feeds = feed_urls(self.watch_people, settings.watchlist_aggregators) if self.watchlist_mode else []
+        self.watch_feeds = feed_urls(self.watch_people) if self.watchlist_mode else []
 
         self.stop_event = threading.Event()
         self.wake_event = threading.Event()
@@ -327,24 +326,14 @@ class GramTonMonitor:
     def _process_watch_item(self, item: NewsItem, feed: str) -> bool:
         if self.storage.has_seen(item.item_hash):
             return False
-        exchange = {BINANCE_FEED: "Binance", UPBIT_FEED: "Upbit", OKX_FEED: "OKX"}.get(feed)
-        if exchange:
-            ticker = listing_label(item.title, exchange)
-            if not ticker:
-                return False
-            subject = f"Листинг на {exchange} → {ticker}"
-            origin = "Официальное объявление биржи"
+        people = match_people(item.text, feed, self.watch_people)
+        if not people:
+            return False
+        subject = " · ".join(f"{p.name} → {p.coins}" for p in people)
+        if any(feed in person.feeds for person in people):
+            origin = "Публикация автора"
         else:
-            people = match_people(item.text, feed, self.watch_people)
-            if not people:
-                return False
-            subject = " · ".join(f"{p.name} → {p.coins}" for p in people)
-            if feed == "https://trumpstruth.org/feed":
-                origin = "Неофициальная копия поста"
-            elif any(feed in person.feeds for person in people):
-                origin = "Публикация автора"
-            else:
-                origin = "Сообщение СМИ, требует проверки"
+            origin = "Официальный аккаунт проекта"
         candidates = self.storage.recent_clusters(item.published_at - self.settings.cluster_window_minutes * 60)
         cluster_id = find_matching_cluster(
             item.title, [(c.cluster_id, c.representative_title) for c in candidates
@@ -1253,7 +1242,7 @@ def classifier_label(settings: Settings) -> str:
 def build_monitor(settings: Optional[Settings] = None, telegram: bool = True) -> GramTonMonitor:
     settings = settings or Settings.from_env()
     storage = Storage(settings.database_path)
-    feeds = feed_urls(active_people(settings.watchlist_disable), settings.watchlist_aggregators) if settings.news_mode == "watchlist" else settings.rss_feeds
+    feeds = feed_urls(active_people(settings.watchlist_disable)) if settings.news_mode == "watchlist" else settings.rss_feeds
     source = RSSSource(feeds, timeout=settings.feed_timeout_seconds)
     classifier = build_classifier(settings)
     notifier = TelegramNotifier(

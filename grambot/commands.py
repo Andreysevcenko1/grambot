@@ -230,8 +230,8 @@ class CommandHandler(threading.Thread):
         if self.monitor.watchlist_mode:
             return (
                 "🤖 <b>Монитор персон и монет</b>\n"
-                "Публикации и сообщения о персонах с упоминанием криптовалют; "
-                "также объявления о листингах. Направление цены не предсказывается.\n\n"
+                "Только личные публикации и официальные аккаунты проектов. "
+                "Новостные паблики и пересказы не отслеживаются.\n\n"
                 "/watchlist — персоны и монеты\n/status — состояние\n/recent — последние новости\n"
                 "/stats — количество сигналов\n/feeds — источники\n/check — проверить сейчас\n"
                 "/test — тест\n/mute [минуты] — пауза\n/unmute — снять паузу\n\n" + DISCLAIMER
@@ -242,8 +242,15 @@ class CommandHandler(threading.Thread):
         if not self.monitor.watchlist_mode:
             return "Монитор персон выключен: NEWS_MODE=classic."
         lines = ["👥 <b>Персоны и связанные монеты</b>"]
-        lines.extend(f"• {html.escape(p.name)} → {html.escape(p.coins)}" for p in self.monitor.watch_people)
-        lines.append("\nТакже отслеживаются объявления о листингах Binance, Upbit и OKX.")
+        for person in self.monitor.watch_people:
+            sources = []
+            if person.feeds:
+                sources.append("личный канал")
+            if person.official_feeds:
+                sources.append("официальный аккаунт")
+            source_text = ", ".join(sources) if sources else "нет доступного прямого источника"
+            lines.append(f"• {html.escape(person.name)} → {html.escape(person.coins)} — {source_text}")
+        lines.append("\nНовостные паблики, пересказы и листинги не отслеживаются.")
         return "\n".join(lines)
 
     def cmd_status(self, args: List[str]) -> str:

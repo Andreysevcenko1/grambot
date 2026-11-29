@@ -13,18 +13,19 @@ class Person:
     aliases: Tuple[str, ...]
     context: Tuple[str, ...]
     feeds: Tuple[str, ...] = ()
+    official_feeds: Tuple[str, ...] = ()
 
 
 CRYPTO = ("crypto*", "bitcoin", "BTC", "blockchain*", "token*", "крипт*", "биткоин*", "блокчейн*")
 PEOPLE = (
     Person("durov", "Павел Дуров", "TON", ("Pavel Durov", "Durov", "Павел Дуров", "Дуров"),
            ("TON", "Toncoin", "GRAM", "The Open Network", "кошел*", "wallet*", "crypto*", "крипт*"),
-           ("https://t.me/s/durov",)),
+           ("https://t.me/s/durov",),
+           ("https://t.me/s/tonblockchain", "https://t.me/s/toncoin")),
     Person("musk", "Илон Маск", "DOGE", ("Elon Musk", "Илон Маск", "Маск"),
            ("DOGE", "Dogecoin", "Doge", *CRYPTO)),
     Person("trump", "Дональд Трамп", "BTC / TRUMP", ("Donald Trump", "President Trump", "Trump", "Дональд Трамп", "Трамп"),
-           ("TRUMP", "WLFI", "stablecoin*", "резерв*", *CRYPTO),
-           ("https://trumpstruth.org/feed",)),
+           ("TRUMP", "WLFI", "stablecoin*", "резерв*", *CRYPTO)),
     Person("cz", "Чанпэн Чжао", "BNB", ("Changpeng Zhao", "CZ", "Чанпэн Чжао"),
            ("BNB", "Binance", *CRYPTO)),
     Person("vitalik", "Виталик Бутерин", "ETH", ("Vitalik Buterin", "Vitalik", "Виталик Бутерин", "Бутерин"),
@@ -42,16 +43,6 @@ PEOPLE = (
            ("BTC", "Bitcoin", "биткоин*", *CRYPTO)),
 )
 
-AGGREGATOR_FEEDS = (
-    "https://t.me/s/WatcherGuru",
-    "https://t.me/s/wublockchainenglish",
-    "https://t.me/s/cointelegraph",
-)
-BINANCE_FEED = "https://t.me/s/binance_announcements"
-UPBIT_FEED = "https://api-manager.upbit.com/api/v1/announcements?os=web&page=1&per_page=20&category=trade"
-OKX_FEED = "https://www.okx.com/api/v5/support/announcements?annType=announcements-new-listings"
-
-
 def active_people(disabled: Sequence[str]) -> List[Person]:
     excluded = {key.lower() for key in disabled}
     unknown = excluded - {person.key for person in PEOPLE}
@@ -60,14 +51,15 @@ def active_people(disabled: Sequence[str]) -> List[Person]:
     return [person for person in PEOPLE if person.key not in excluded]
 
 
-def feed_urls(people: Sequence[Person], aggregators: Sequence[str]) -> List[str]:
-    return list(dict.fromkeys([feed for person in people for feed in person.feeds]
-                              + list(aggregators) + [BINANCE_FEED, UPBIT_FEED, OKX_FEED]))
+def feed_urls(people: Sequence[Person]) -> List[str]:
+    return list(dict.fromkeys(
+        feed for person in people for feed in person.feeds + person.official_feeds
+    ))
 
 
 def match_people(text: str, feed_url: str, people: Sequence[Person]) -> List[Person]:
     return [
         person for person in people
         if matches_any(text, person.context)
-        and (feed_url in person.feeds or matches_any(text, person.aliases))
+        and feed_url in person.feeds + person.official_feeds
     ]
