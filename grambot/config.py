@@ -176,7 +176,6 @@ DEFAULT_PRIORITY_KEYWORDS = [
 class Settings:
     news_mode: str = "classic"
     watchlist_disable: List[str] = field(default_factory=list)
-    watchlist_aggregators: List[str] = field(default_factory=list)
     watchlist_max_age_minutes: int = 15
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
@@ -270,7 +269,6 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        from .watchlist import AGGREGATOR_FEEDS
         mode = (os.getenv("NEWS_MODE") or "watchlist").strip().lower()
         if mode not in ("watchlist", "classic"):
             raise ValueError("NEWS_MODE must be watchlist or classic")
@@ -278,7 +276,6 @@ class Settings:
         return cls(
             news_mode=mode,
             watchlist_disable=_env_list("WATCHLIST_DISABLE", []),
-            watchlist_aggregators=_env_list("WATCHLIST_AGGREGATOR_FEEDS", list(AGGREGATOR_FEEDS)),
             watchlist_max_age_minutes=max(1, _env_int("WATCHLIST_MAX_AGE_MINUTES", 15)),
             telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
             telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
